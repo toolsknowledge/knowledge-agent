@@ -186,6 +186,10 @@ Exit PostgreSQL:
 \q
 
 
+
+
+
+
 Step 5.
 ------------------------------------
 python3 -m venv venv
