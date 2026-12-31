@@ -18,3 +18,199 @@ Step 1.
         create the Repo
 
         https://github.com/toolsknowledge/knowledge-agent.git
+
+
+Step 2.
+        create EC2 instance and Add Static IP
+
+        name : knowledge-agent
+        instance type : t3.medium
+        pem : knowledge-agent.pem
+        storage : 50
+
+        Static IP : 3.214.101.164
+
+
+Step 3.
+        install below applications
+
+        1) curl         -  test api calls (Terminal)
+        2) wget         -  download applications
+        3) git          -  Connect to repo
+        4) nano         -  create environmental variables
+        5) unzip        -  extract the zip files
+        6) docker       -  images
+
+
+        > sudo apt update -y
+        > sudo apt upgrade -y
+        > sudo apt install curl wget git nano unzip -y
+        
+        docker.io website (https://docs.docker.com/engine/install/ubuntu/)
+        > docker --version
+                (or)
+        > sudo docker --version
+
+        > docker compose version
+              (or)
+        > sudo docker compose version
+
+
+Step 4.
+        Install PostgreSQL
+    
+    > mkdir -p ~/agentic-rag/database
+    > cd ~/agentic-rag/database
+    > nano .env
+    
+    POSTGRES_DB=enterprise_rag
+    POSTGRES_USER=ragadmin
+    POSTGRES_PASSWORD=ragadmin123
+
+    ctrl + o
+    enter
+    ctrl + x
+
+
+    > chmod 600 .env
+
+    > nano docker-compose.yml
+
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16-bookworm
+    container_name: agentic-rag-postgres
+
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+
+
+> sudo docker compose up -d
+
+> sudo docker ps
+
+> sudo docker logs agentic-rag-postgres
+
+Connect to PostgreSQL
+> sudo docker exec -it agentic-rag-postgres psql -U ragadmin -d enterprise_rag
+
+Enable pgvector
+> CREATE EXTENSION IF NOT EXISTS vector;
+
+Verify
+> SELECT extname, extversion
+FROM pg_extension
+WHERE extname = 'vector';
+
+Create documents table
+> CREATE TABLE IF NOT EXISTS documents (
+    id BIGSERIAL PRIMARY KEY,
+    filename TEXT NOT NULL,
+    source TEXT,
+    owner TEXT,
+    uploaded_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+Create document chunks table
+> CREATE TABLE IF NOT EXISTS document_chunks (
+    id BIGSERIAL PRIMARY KEY,
+
+    document_id BIGINT NOT NULL
+        REFERENCES documents(id)
+        ON DELETE CASCADE,
+
+    chunk_number INTEGER NOT NULL,
+
+    content TEXT NOT NULL,
+
+    embedding VECTOR(1024),
+
+    metadata JSONB DEFAULT '{}'::jsonb,
+
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+
+    UNIQUE (document_id, chunk_number)
+);
+
+Create chat history table
+> CREATE TABLE IF NOT EXISTS chat_history (
+    id BIGSERIAL PRIMARY KEY,
+
+    session_id UUID NOT NULL,
+
+    user_id TEXT NOT NULL,
+
+    question TEXT NOT NULL,
+
+    answer TEXT,
+
+    citations JSONB DEFAULT '[]'::jsonb,
+
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+Verify tables
+> \dt
+
+
+Check the vector column:
+\d document_chunks
+
+
+Exit PostgreSQL:
+\q
+
+
+
+
+Step 5.
+------------------------------------
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip
+
+Terminal - 1
+************
+> chmod 400 ~/Desktop/vpro-agentic-rag-key.pem
+
+ssh -i ~/Desktop/vpro-agentic-rag-key.pem \
+-N \
+-o ExitOnForwardFailure=yes \
+-L 5433:127.0.0.1:5432 \
+ubuntu@98.94.142.159
+
+
+Terminal - 2
+************
+nc -vz 127.0.0.1 5433
+
+
+SELECT
+    d.filename,
+    c.chunk_number,
+    LEFT(c.content, 100) AS content_preview,
+    vector_dims(c.embedding) AS embedding_dimensions
+FROM documents d
+JOIN document_chunks c
+ON d.id = c.document_id
+ORDER BY c.chunk_number;
