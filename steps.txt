@@ -1,0 +1,20 @@
+Tech Stack
+**********
+Frontend : ReactJS
+
+Backend : FastAPI
+
+DataBase : Postgress (AWS)
+
+VectorDB : pgvector (AWS)
+
+RAG : AgenticRAG
+
+Frameworks : LangChain, LangGraph
+
+Security : Yes
+
+Step 1.
+        create the Repo
+
+        https://github.com/toolsknowledge/knowledge-agent.git
